@@ -1,0 +1,65 @@
+# ==============================================================================
+# Single-CH4 CVHD (Collective-Variable-Driven Hyperdynamics) PLUMED Input
+# Compatible with custom PLUMED 2 implementing GLOBALDISTORTION, CVHD, and
+# reset-enabled METAD (Bal & Neyts, J. Chem. Theory Comput. 2015, 11, 4545).
+#
+# Atom mapping in single_CH4_1000K.data:
+#   ID 1       -> C (type 1)
+#   ID 2,3,4,5 -> H (type 2)
+#   ID 6-9659  -> Ni/YSZ solid (types 3-6: Zr, Y, O, Ni)
+# ==============================================================================
+
+UNITS LENGTH=A TIME=fs ENERGY=kcal/mol
+
+# 1. Define carbon and hydrogen atom groups for the single CH4 molecule
+c1: GROUP ATOMS=1
+h1: GROUP ATOMS=2,3,4,5
+
+# 2. Local C-H bond distortion (LP-norm, P=8)
+#    Active pairs filtered within [REF_MIN, REF_MAX] = [0.80, 1.75] A on reset;
+#    REF = 1.10 A, RESET_MAXDIST = 0.55 -> single-bond threshold r = 1.705 A;
+#    RESET_TIME = 1000 steps (100 fs at dt = 0.1 fs).
+GLOBALDISTORTION ...
+  LABEL=gd1
+  GROUPA=c1
+  GROUPB=h1
+  P=8
+  REF=1.10
+  RESET_REF
+  RESET_MAXDIST=0.55
+  RESET_TIME=1000
+  USE_CUTOFF
+  REF_MIN=0.8
+  REF_MAX=1.75
+  NL_STRIDE=0
+...
+
+# 3. Map distortion smoothly onto dimensionless collective variable cv in [0, 1]
+CVHD ...
+  LABEL=cv
+  ARG=gd1
+  P=8
+  CUTOFF=0.55
+  PERIODIC=NO
+...
+
+# 4. Well-tempered metadynamics bias along cv with automatic epoch reset
+#    Constant R*dT = 14.31 kcal/mol (dT = 7200 K -> BIASFACTOR = 1 + 7200/T = 8.2 at 1000 K)
+METAD ...
+  ARG=cv
+  SIGMA=0.035
+  HEIGHT=0.4
+  PACE=400
+  TEMP=1000
+  BIASFACTOR=8.2
+  ACCELERATION
+  CVHD
+  CVHD_RESETTIME=1000
+  FILE=HILLS
+  LABEL=mtd
+...
+
+# 5. Output collective variable, bias, acceleration factor, epoch reset count, and forces
+PRINT ARG=gd1,cv,mtd.bias,mtd.acc,mtd.event STRIDE=50 FILE=colvar FMT=%.12e
+DUMPFORCES ARG=cv STRIDE=50 FILE=cv-force.dat FMT=%.12e
+DUMPFORCES ARG=gd1 STRIDE=50 FILE=gd-force.dat FMT=%.12e

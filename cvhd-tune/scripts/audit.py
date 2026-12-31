@@ -1,7 +1,8 @@
 """Read the CH4/Ni case format. Python 3.10+, standard library only."""
 import argparse
 import json
-from math import sqrt
+from math import sqrt, isfinite, isclose
+from profile_cv import read_series
 from pathlib import Path
 from statistics import median
 
@@ -9,12 +10,22 @@ from statistics import median
 def bonds(path, start, end):
     types, events, seen = {}, {}, set()
     step = None
+    with path.open('rb') as initial:
+        for line in initial:
+            if line.startswith(b'# Timestep') and types:
+                break
+            if line.strip() and not line.startswith(b'#'):
+                atom, kind, _ = line.split(None, 2)
+                types[int(atom)] = int(kind)
     with path.open('rb') as stream:
         for line in stream:
             if line.startswith(b'# Timestep'):
                 if step is not None and len(seen) != count:
                     raise ValueError(f'Incomplete bond frame {step}')
-                step = int(line.split()[-1])
+                new_step = int(line.split()[-1])
+                if step is not None and (new_step < step or new_step == step > start):
+                    raise ValueError("Overlapping bond frames in production")
+                step = new_step
                 seen.clear()
             elif line.startswith(b'# Number of particles'):
                 count = int(line.split()[-1])
@@ -24,12 +35,12 @@ def bonds(path, start, end):
                 fields = line.split(None, 2)
                 atom = int(fields[0])
                 seen.add(atom)
-                if atom not in types:
-                    types[atom] = int(fields[1])
+                if types[atom] != int(fields[1]):
+                    raise ValueError('Atom types changed')
                 if types[atom] != 1 or not start <= step <= end:
                     continue
                 if len(types) != count:
-                    raise ValueError('Need a complete frame before production')
+                    raise ValueError('Incomplete initial type map')
                 data = fields[2].split()
                 nh = sum(types[int(i)] == 2 for i in data[1:1 + int(data[0])])
                 row = events.setdefault(atom, {'first': None, 'since': None})
@@ -86,17 +97,22 @@ def distances(path, events):
 
 
 def audit(folder, dt, sigma):
-    with (folder/'colvar').open() as stream:
-        header = next(stream).split()[2:]
-        keys = [header.index(k) for k in ('time', 'cv', 'mtd.bias', 'mtd.event')]
-        rows = [[float(fields[i]) for i in keys] for fields in
-                (line.split() for line in stream) if fields and fields[0] != '#!']
-    times, cv, bias, resets = zip(*rows)
-    if not all(b > a for a,b in zip(times,times[1:])):
-        raise ValueError('Split concatenated runs first')
+    if not (isfinite(dt) and dt > 0 and isfinite(sigma) and sigma > 0):
+        raise ValueError("Require positive finite dt and sigma")
+    times, cv, bias, resets = read_series(
+        folder/'colvar', ['time', 'cv', 'mtd.bias', 'mtd.event'], counter='mtd.event')
+    if any(not isclose(b-a, times[1]-times[0], abs_tol=1e-6)
+           for a,b in zip(times, times[1:])):
+        raise ValueError("Expected uniform colvar sampling")
+    if any(abs(t-round(t/dt)*dt) > 1e-6 for t in times):
+        raise ValueError("Check time units and dt")
     start, end = (round(t/dt) for t in (times[0], times[-1]))
     events = bonds(folder/'bonds_1000.reaxc', start, end)
-    distances(folder/'dumpreaxc_1000.lammpstrj', events)
+    dumps = [folder/name for name in ('dumpreaxc_1000.lammpstrj', 'dump_1000.lammpstrj')
+             if (folder/name).is_file()]
+    if len(dumps) != 1:
+        raise ValueError('Provide exactly one matching trajectory per run directory')
+    distances(dumps[0], events)
     lost = {c:r for c,r in events.items() if r['first'] is not None}
     final = [r for r in lost.values() if r['since'] is not None]
     return dict(duration_ps=(end-start)*dt/1000, carbons=len(events), ever=len(lost),

@@ -1,4 +1,4 @@
 interface:
   display_name: "CVHD Tuning"
-  short_description: "Audit methane dehydrogenation and tune CVHD parameters"
-  default_prompt: "Use $cvhd-tune to compare my CVHD runs and recommend one controlled parameter change."
+  short_description: "Diagnose CVHD trajectories and choose parameter changes"
+  default_prompt: "Use $cvhd-tune to diagnose my CVHD results and propose one controlled parameter comparison."

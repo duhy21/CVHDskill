@@ -1,0 +1,59 @@
+# ==============================================================================
+# Single-CH4 Accelerated Dehydrogenation on Ni/YSZ via ReaxFF-CVHD (1000 K)
+# Input structure: single_CH4_1000K.data (9,659 atoms; ID 1=C, 2-5=H, 6-9659=solid)
+# Requires LAMMPS built with REAXFF + KOKKOS (or CPU) + custom PLUMED CVHD.
+# ==============================================================================
+
+log             log.lammps
+variable        T equal 1000
+
+units           real
+boundary        p p p
+atom_style      full
+
+read_data       single_CH4_1000K.data
+reset_timestep  0
+
+# Atom groups (type 1=C, 2=H, 3=Zr, 4=Y, 5=O, 6=Ni)
+group           carbon     type 1
+group           hydrogen   type 2
+group           methane    union carbon hydrogen
+group           rest       subtract all methane
+compute         Tmethane   methane temp
+compute         Trest      rest temp
+
+# ReaxFF force field and QEq charge equilibration
+pair_style      reaxff lmp_control
+pair_coeff      * * ffield.reax.CHONZrNiY C H Zr Y O Ni
+
+neighbor        0.3 bin
+neigh_modify    every 1 delay 0 check yes
+timestep        0.1
+
+thermo          500
+thermo_style    custom step temp c_Tmethane c_Trest pe ke etotal press pxx pyy pzz lx ly lz spcpu
+thermo_modify   flush yes
+
+# Decoupled thermostats:
+#   - Per-atom Langevin on the 5-atom CH4 group (ergodic for single molecule; prevents bias pumping)
+#   - Nose-Hoover NVT on the Ni/YSZ solid
+fix             mom all momentum 100 linear 1 1 1
+fix             1 methane nve
+fix             1b methane langevin ${T} ${T} 100.0 918273
+fix             bath rest nvt temp ${T} ${T} 50.0
+fix             2 all qeq/reax 1 0.0 10.0 1e-6 reaxff
+
+# Stage 1: 2 ps unbiased settling (20,000 steps)
+run             20000
+
+# Stage 2: 100 ps continuous CVHD production (1,000,000 steps; adjust as needed)
+fix             4 all reaxff/species 1 1 500 species_${T}.out element C H Zr Y O Ni
+fix             5 all reaxff/bonds 2000 bonds_${T}.reaxc
+dump            1 all custom 2000 dump_${T}.lammpstrj id type x y z vx vy vz
+restart         250000 restart.*.bin
+
+fix             6 all plumed plumedfile cvhd-plumed.dat outfile plumed_${T}.log
+run             1000000
+
+write_data      final_${T}.data
+write_restart   final_${T}.restart
