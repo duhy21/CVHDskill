@@ -1,3 +1,7 @@
+<a id="zh"></a>
+
+[English](#english) · 中文
+
 # 根据模拟结果调整 CVHD 参数
 
 箭头表示数值变化。下列步幅是初次试探的工程建议，未经跨体系标定。先核实本地实现的单位和方向。只采用与已观测症状及核查条件同时吻合的行。
@@ -45,3 +49,57 @@
 核对所有相关出口的偏置与力、过渡期间的沉积、时钟起点、更新频率、历史清空和重启连续性。用无偏参照检验驻留时间分布及通道分支，分阶段报告。若只有 CV 和累计加速量，无法据此验证真实动力学。多套偏置的平均加速因子不可直接相加或相乘。
 
 检查偏置时钟起点。本项目 MetaD.cpp 的平均加速量以绝对 getStep() 为分母。预平衡后才启用偏置时，累计区间可能与分母不一致。应检查激活首步、局部 reset_wait 初值、历史清空与重启状态，不能直接用打印平均值乘生产时长恢复物理时间。
+
+---
+
+<a id="english"></a>
+
+English · [中文](#zh)
+
+# Tuning CVHD from simulation outcomes
+
+Arrows indicate numerical changes. The increments are exploratory engineering choices without cross-system validation. Verify units, sign and keyword semantics in your build. Apply a row only when its evidence matches the observed symptom.
+
+## Locate the limitation
+
+Define independent events using [targets and processes](targets.md). Match integration windows and report exposure and opportunities. Check density, temperature and initial state. Use matched starts for a controlled comparison, then vary seeds. Independent trajectories are the statistical units.
+
+1. Exclude numerical instability, poor thermal control, insufficient encounters and sparse output. Compare early, late and between-reset intervals. Truncate unequal runs to a common window.
+2. Align structures and generalized forces before, during and after transitions. Compare force fractions only on commensurate coordinates, excluding frames with negligible total force. For one channel use Fᵣ=Fₛ ∂s/∂r. Sum contributions across channels. Positive generalized force need not promote the target process.
+3. Separate frames satisfying the deposition boundary, missed deposition attempts, saturated frames and resets. Compare scheduled and recorded deposits. Evaluate joint conditions frame by frame according to the implementation.
+4. If the initial basin and exits overlap strongly on the CV, explain the limits of tuning and request independent evidence. Confirm redesign with the user.
+
+## Diagnostic table
+
+| Observation | Evidence to inspect | First trial | Reconsider when |
+|---|---|---|---|
+| Temperature imbalance, energy jumps or NaNs | Unbiased integration, gradients, units, timestep and neighbours | Pause tuning. Check zero derivatives and stability. Try half the timestep at fixed physical intervals. | Unbiased runs also fail. Check the underlying model or integrator. |
+| Few events and few opportunities | Encounter counts and exposure | Keep bias fixed. Add independent starts or sampling time. | Density, pressure or boundaries change. Treat as a new condition. |
+| Structures change but CV stays zero | Pairs, units, direction, cutoff and derivatives | Lower an excessive REF for one-sided stretch. Reverse for contraction activated at r<REF. | Thermal noise dominates or the initial state is already strongly active. |
+| Thermal motion repeatedly activates CV | Target and competing basin distributions | Raise REF slightly for stretch or lower it for contraction. Remap offline first. | Genuine precursors lose sensitivity. |
+| Slow initial growth despite permitted deposition and useful gradients | Actual deposits, basin gradients and resets | Raise HEIGHT 10% or lower PACE about 10%. Change one. | Side events increase or deposition overlaps transitions. |
+| Late hill heights decay after normal growth | Compare actual heights in the same basin, excluding resets and reduced exposure | In well-tempered mode increase BIASFACTOR−1 by 10%. | Bias reaches transition regions or creates competing events. |
+| Unwanted events, distant reactions or excessive excitation | Unbiased paths and local forces before loss | Lower HEIGHT 10% or raise PACE 10–25%. Test earlier withdrawal separately for large-distortion failures. | Target events also decline without better selectivity. Check channel resolution. |
+| Force reverses over a narrow interval | Sampling resolution, peak width and noise | If sharp hills are responsible, raise SIGMA about 10%. | Tails reach exits or the blocked region expands. |
+| Wide hills span adjacent basins | Width, separation and residual bias | Lower SIGMA about 10%. | Peak forces or oscillations increase. |
+| Saturation precedes precursors with frequent returns | Independent structural markers and other triggers | If larger CUTOFF delays saturation, test a 5% increase for exploration. | Transition forces or distant artefacts increase. |
+| Bias persists into the transition | Bias and gradients around confirmed events | If larger CUTOFF delays withdrawal, lower it about 5%. Check deposition timing. | Frequent early saturation in the basin calls for remapping. |
+| One channel dominates | Force shares during opportunities, excluding near-zero totals | Reduce P only at the competing nonnegative multi-input level. Recompute global values. | Many small fluctuations cause saturation. |
+| Small fluctuations accumulate | Maximum local versus global values and channel count | Raise P at the affected level to approach a maximum. | Force concentrates on irrelevant objects. |
+| Brief crossings repeatedly erase history | Crossing durations versus product residence | For continuous triggers raise the relevant wait about 20%. RESET_TIME governs local lists, CVHD_RESETTIME global history. | Confirmed transitions remain locked. |
+| Local list remains stale after conversion | Distinguish absent from short crossings | For upward triggers lower RESET_MAXDIST slightly if never reached, or shorten RESET_TIME for insufficient duration. Check global waiting separately. | Reactant pairs disappear prematurely. |
+| New pairs missed or old pairs re-enter | Candidate distances and actual pairs at rebuilds | Lower REF_MIN for missing short pairs or raise REF_MAX for long ones. Reverse for false inclusions. Shorten positive NL_STRIDE only for delayed refresh. | List changes trigger false events. Verify what zero means. |
+
+## Quantitative checks
+
+- Nominal rate R₀=HEIGHT/(PACE × Δt). With Δt=0.05 fs and HEIGHT=1 kcal/mol, changing PACE from 500 to 450 raises R₀ from 40 to 44.44 kcal/mol/ps. Account for tempering, blocking, resets and deposition during transitions.
+- Well-tempered height h=HEIGHT exp[−V/(kBT(γ−1))]. Use R for molar energies. At fixed temperature, increasing γ−1 by 10% from γ=8 gives γ′=1+1.1×7=8.7. Maximum slope of one hill is h exp(−1/2)/SIGMA. Atomic forces also depend on gradients and other hills.
+- For g=max(0,(r−REF)/REF) with one dominant bond, r_sat≈REF(1+CUTOFF). Increasing REF delays activation and saturation. Re-derive for coordination, angles, displacement and periodic variables.
+- Convert wait counts using the actual counting interval. Check whether integration steps or update calls are counted. If deposition stops at CV≥1−4 SIGMA, changing SIGMA also moves this boundary. Earlier hills may still exert forces.
+- Offline remapping tests thresholds and derivatives on existing configurations only. New pathways, histories and rates require new runs.
+
+## Kinetics and time recovery
+
+Check bias and forces at all relevant exits, deposition during crossings, clock origin, updates, resets and restart continuity. Compare residence distributions and branching against unbiased references by stage. CVs and cumulative acceleration alone cannot validate physical kinetics. Do not add or multiply mean acceleration factors from separate biases.
+
+In this project's MetaD.cpp, mean acceleration uses absolute getStep() as the denominator. If bias starts after equilibration, the denominator and accumulation interval may disagree. Inspect activation, initial reset_wait, clearing and restart state before converting production time.

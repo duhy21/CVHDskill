@@ -1,3 +1,7 @@
+<a id="zh"></a>
+
+[English](#english) · 中文
+
 # 环境选择与第一组 CVHD 参数
 
 先明确本次研究要提高哪种跃迁的采样效率，以及是否需要恢复物理时间。每个初值标注来源，区分基线测量、源码约束、同体系历史和待验证假设。以下关键词沿用本项目自定义 PLUMED 实现，其他实现先按作用映射。
@@ -62,3 +66,74 @@
 ## 3. 首次交付
 
 输出初值表，列出值、单位、来源、关键假设和验收条件。缺少数据时保留待测项并说明采样方法。参阅[无偏样本复算](calibration.md)或进入[结果诊断](tuning.md)。
+
+---
+
+<a id="english"></a>
+
+English · [中文](#zh)
+
+# Environment and initial CVHD parameters
+
+Define the transitions to sample and whether physical time is required. Label each value as a baseline measurement, implementation constraint, previous observation or hypothesis. Keywords here refer to a custom PLUMED build. Map by function in other implementations.
+
+## 0. Research the system before choosing values
+
+Record phase, coordination or bond order, channels, temperature, pressure, force field, system size and CV formula. Search primary articles, supplements and implementation manuals using material, process, CVHD, bond distortion, transition state or NEB and force-field name. Prefer the same system and potential, then similar coordination environments. Record source, table, units, definition and transfer limits. Label analogies explicitly. Isolated equilibrium bond lengths do not establish surface transition distances.
+
+With a structure alone, start from minimum-image distances and compare before and after relaxation. With unbiased trajectories, calibrate by bond type and environment. With pathways, project all exits onto the actual CV and check withdrawal. A bond length can suggest REF but cannot determine height, waiting time or a kinetically safe cutoff.
+
+### Published examples and conversions
+
+- [Bal and Neyts, JCTC 2015](https://doi.org/10.1021/acs.jctc.5b00597) used equilibrium mean lengths and cNEB comparisons across surface migration exits. Their pair cutoff was 3.0 Å, withdrawal scale 3.3 Å, P=8, wait 5 ps, height 0.005 eV, width 0.025 and interval 1 ps. See the [author manuscript](https://medialibrary.uantwerpen.be/oldcontent/container2642/files/jctc15merging.pdf#page=6). Recalibrate for gas or surface chemistry.
+- [PNNL-34731, Table 1 and Eqs. 1–2](https://www.pnnl.gov/main/publications/external/technical_reports/PNNL-34731.pdf) distinguishes lower list bounds, reference lengths and upper bounds in fragmentation simulations with P=6. The three distances below come from that report. The final column is our conditional conversion.
+
+| Bond | Lower bound Å | Reference Å | Upper bound Å | c if upper bound is the target saturation length |
+|---|---:|---:|---:|---:|
+| C–C | 1.40 | 1.55 | 2.00 | 0.290 |
+| C–N | 0.90 | 1.40 | 1.90 | 0.357 |
+| C–O | 1.00 | 1.30 | 1.90 | 0.462 |
+| C–H | 0.60 | 1.10 | 1.60 | 0.455 |
+| O–H | 0.50 | 1.00 | 1.50 | 0.500 |
+| N–H | 0.50 | 1.00 | 1.50 | 0.500 |
+
+For fixed REF, one-sided relative stretch and one dominant bond, match saturation via c=(r_sat−REF)/REF. For C–C, (2.00−1.55)/1.55≈0.290. Slopes and forces need not match. Recompute G along the path when several bonds contribute. If bond types require different c values, one global cutoff cannot satisfy them all. Inspect channels individually before combining them.
+
+The [AMS CVHD tutorial](https://www.scm.com/doc.2026/Tutorials/MolecularDynamicsAndMonteCarlo/CVHD.html) changes the C–C upper bound from 2.20 to 2.10 Å and uses 1.05 and 1.65 Å for C–H. Check the meaning of Rmin/Rmax in the equations. High initial CV, prolonged near-zero values, frequent returns from saturation or abrupt crossings warrant checking sparse output, competing triggers and induced side reactions before adjusting distances.
+
+## 1. Environment and preflight
+
+| Item | First run | Checks from experience |
+|---|---|---|
+| Software and hardware | Record MD engine, PLUMED kernel, custom source version, units, force field and parallel settings. Run briefly on the intended machine. | Directory names may mislead. Run 1029 logged LAMMPS 2 Aug 2023 Update 3 with KOKKOS. GPU use is optional. Verify GLOBALDISTORTION, CVHD and custom METAD options in the loaded kernel. |
+| Potential and boundaries | Confirm reaction and competing channels or stable diffusion sites and defects. Choose periodicity, vacuum and constraints for the system. | Check images, overlaps, accessible sites and boundary distances. Increasing loading from 20 to 50 at fixed volume raises number density 2.5-fold. |
+| Temperature and ensemble | Initialize fresh runs and equilibrate without bias. Compare block means of total and subgroup temperatures, energy and structure. Select baths by physical location. | Total temperature once masked cold gas. Check velocities, degrees of freedom, constraints and double integration. Validate heat-transfer effects of separate baths. Preserve restart velocities. |
+| Timestep and neighbours | Resolve the fastest modes. Compare baseline and half-step runs at fixed physical output, deposition and wait intervals. | The ReaxFF case used real units, 0.05 fs, QEq every step and neighbour checks allowed every step. Species output can change rebuild timing. Inspect logs, QEq convergence and dangerous builds. Check CV lists separately. |
+| Analysis and restart | Separate runs, input snapshots, seeds and histories. The supplied scripts use Python 3.10+ and the standard library. Record types, steps, units and restart boundaries. | Coordinates alone may omit velocities, thermostat state and bias history. Check continuity of energy, CV, history and cumulative quantities. Analyse unverified segments separately. |
+
+Evaluate CVs on equilibrated structures, then perform a disposable short biased run. Test zero inputs, one dominant channel, simultaneous distortion, periodic crossings and saturation. Check finite values and forces, and compare derivatives with finite differences away from branch points. An external `x^0.125` has a singular derivative at zero. This implementation accepts multiple inputs directly with a zero branch. Inspect the derivative chain before changing REF.
+
+## 2. Initial values without successful trajectories
+
+Sample a stationary unbiased segment at the target temperature and loading. Group by species, site and initial state. Estimate medians, interquartile ranges, tails, correlation times and brief crossing durations. If blocks drift, equilibrate longer or separate states. Use independent paths, controlled scans or validated transitions to locate exits. Thermal fluctuations alone cannot identify transition states.
+
+| Parameter | Candidate | First check |
+|---|---|---|
+| REF | For one-sided stretch try the stable median for equivalent bonds. Confirm activation direction for contraction or formation. Define a suitable origin for coordination, displacement or conformation. | Separate modes and remove periodic artefacts. Initial geometry may differ from equilibrium. |
+| REF_MIN / REF_MAX | Inspect desired and undesired distances at list builds. Include the main target population and exclude unrelated shells. Report missed and false inclusions. | Overlap may preclude a distance-only filter. A rebuild window and instantaneous bias boundary serve different functions. |
+| NL_STRIDE | Try zero for original pairs updated only after events in this build. For new partners try an interval shorter than the shortest meaningful contact and halve it to assess missed contacts. | Check re-entry and missed new partners. Faster refresh cannot add excluded candidates. |
+| Local and global P | For nonnegative p-norms, distortion ratio q>1 and desired generalized force ratio K give P=1+ln(K)/ln(q). At q=2, K=8 gives 4 and K=128 gives 8. | N equal inputs amplify the norm by N^(1/P). Recalculate after changing P or system size. Lowering P alone did not consistently increase reactions. |
+| CUTOFF | For saturation with increasing G, scan c above common thermal fluctuations and withdraw before the earliest protected exit. Check bias and force on every path. | High initial quantiles can rule out small c. Label unresolved or overlapping exits exploratory. |
+| RESET_MAXDIST | Compare local gᵢ excursions with stable changes. Match c only as a trial when one input dominates. | G can reach c while all local values remain below threshold. Count crossings separately. |
+| RESET_TIME / CVHD_RESETTIME | Measure continuous local and global excursions separately. Choose a wait between the upper tail of returns and lower tail of product residence. Convert using actual counter cadence. | If distributions overlap, collect more data or revise event criteria. Check counters at nonzero starts. Resets do not establish reactions. |
+| SIGMA | Estimate basin width in output CV space. Try 0.5 and 1 times its stable standard deviation, checking separation, local force and blocking. | Investigate near-zero variance. Never use zero width. Where the stop boundary is 1−4σ, keep it above the intended deposition region. Re-estimate after changing c. |
+| TEMP / BIASFACTOR | Use the physical target T. With representative bias V* and retained fraction 0<f<1, choose γ=1+V*/[RT ln(1/f)] in consistent molar units. | Refine from pilot biases. γ is not a time multiplier. Resets limit equilibrium well-tempered interpretations. |
+| PACE / HEIGHT | Choose interval τ from relaxation, crossing times and budget. PACE≈τ/Δt. For nominal total heights B over t, HEIGHT≈Bτ/t. Without prior data, try weak hills of 0.1 RT and inspect peak forces. | Exploratory only. Summed heights cannot determine work or local bias. Check actual deposit locations. Sharing height across 20 independent biases failed to preserve performance. |
+
+**Time conversion.** With checks every 0.05 fs, 25 fs gives PACE=500 and 100 fs gives 2000 steps. Halving the timestep gives 1000 and 4000 steps. Account for update-call cadence where relevant. Use integration time.
+
+**Minimum output.** Align steps, local and global CVs, bias, counters, subgroup temperatures, structures and independent event evidence. Save generalized forces for competition. Resolve each short event with multiple samples. In 1029, CVs were saved every 5 fs and structural data every 25 fs. A 100 fs interval spans only four structural intervals.
+
+## 3. First report
+
+List values, units, sources, assumptions and acceptance checks. Identify missing measurements and how to collect them. See the [baseline calculation](calibration.md) and [diagnostics](tuning.md).

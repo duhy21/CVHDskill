@@ -1,3 +1,7 @@
+<a id="zh"></a>
+
+[English](#english) · 中文
+
 # 先区分偏置对象和物理过程
 
 先回答两个问题。要让哪几个自由度获得偏置？要用什么独立证据确认过程完成？先确定对象范围，再确定机制。单分子有多根键，多个分子也可以只指定一根键。原子组的笛卡尔积可能包含跨分子的错误配对，先列出实际候选对。
@@ -30,3 +34,42 @@
 - 预先指定进入、退出和最短驻留判据，用两套合理阈值复核敏感性。将首次越界、确认跃迁、返回和末帧状态分列。末端驻留不足记为未决，长时间缺帧不能当成连续驻留。
 - 对指定键报告目标对，对多键同时报告独立对象数和总事件数。扩散按粒子暴露时间统计跳迁和回跳，保留方向信息。吸附和耦合反应按入射或接触机会计算转化比例，零机会时比例未定义。
 - 路径探索、提高采样效率和恢复物理动力学有不同的验收标准。报告目标通道和竞争通道，不能以单一事件总数替代。
+
+---
+
+<a id="english"></a>
+
+English · [中文](#zh)
+
+# Choosing the biased object and physical process
+
+Identify which degrees of freedom receive bias and which independent observations confirm an event. A single molecule can contain several eligible bonds. A system with many molecules can have just one selected pair. Enumerate actual candidate pairs to detect unintended cross-molecule combinations.
+
+## Objects
+
+| Target | Construction and initialization | Diagnosis |
+|---|---|---|
+| One bond | Specify two IDs. Estimate REF from unbiased lengths and the cutoff from an exit path. | Track pair bond order and product residence. If another bond breaks first, check energy transfer and competition. The p-norm of one nonnegative scalar equals that scalar for every p. |
+| Any equivalent bond in one molecule | Aggregate the central atom and candidate neighbours into one local norm. | Inspect individual contributions and the first bond lost. Only local P changes competition when the outer norm has one input. |
+| Similar bonds across molecules | Define local groups by ownership and aggregate according to the objective. Record opportunities and active times per molecule. | Local P controls within-group competition and global P controls between-group competition. Recompute the global distribution and simultaneous saturation. Avoid scaling HEIGHT directly by molecule count. |
+| Mixed, concerted or sequential channels | Calibrate each environment and check dimensions. Inspect all components along candidate paths. | A maximum alone cannot establish concerted motion. Diagnose masked channels separately. Fixed original pairs cannot discover new partners after exchange. |
+
+For N equally stretched bonds, g=N^(1/p)(r−REF)/REF. With one local input, saturation occurs at REF(1+c/N^(1/p)). The [methane example](../examples/single-ch4/README.md) uses p=8, c=0.55 and REF=1.10 Å, giving 1.705 Å for one bond and 1.609 Å for four. For unequal lengths use the actual stretches. Independent histories change deposition and reset behaviour and require separate validation.
+
+## Processes
+
+| Process | Baseline and independent evidence | What to check |
+|---|---|---|
+| Breaking, formation or exchange | Use coordination, bond order and residence. Confirm that contraction activates the CV and new pairs are eligible. | On recombination inspect transition-region forces and acceptor geometry. Recheck REF direction for contraction. A vanishing derivative calls for checking the formula first. |
+| Surface or lattice diffusion | Use site occupancy, neighbourhood or relative displacement. Remove drift, unwrap trajectories and compare vibrational amplitudes to several paths. | Check reference frame and residence criteria for false hops. If the original site remains active after arrival, check reference updates. Rebuilding a pair list need not move the displacement origin. |
+| Adsorption or desorption | Track surface-normal distance, coordination and residence, accounting for surface motion, periodicity and both interfaces. | Normalize rare arrivals by exposure. For rebounds inspect site and orientation. Assess bias effects on arrival and departure separately. |
+| Conformational or structural change | Identify basins by dihedrals, coordination or order parameters. Cross-check with another observable. | Use shortest angular differences across ±π. Check whether different structures project onto the same CV. |
+| Reaction after diffusion | Align encounters, residence, conversion and returns. Separate encounter counts from conversion per encounter. | With enough encounters inspect the reaction coordinate. For distant side reactions reduce deposition or inspect withdrawal. A chemical bias alone does not establish a diffusion clock. |
+
+**Illustrative diffusion case.** Suppose two sites are 2.5 Å apart, saddle projections along two exits are 1.0 and 1.3 Å and the upper thermal tail reaches 0.3 Å. For direct displacement saturation, scan between 0.3 and 1.0 Å and check bias and derivatives at both exits. Convert through the actual mapping for a normalized CV. These hypothetical distances cannot be inserted as dimensionless cutoffs. The supplied inputs cover C–H stretching only.
+
+## Comparable events
+
+- Predefine entry, exit and minimum residence. Repeat with a second reasonable threshold set. Separate first crossing, confirmed transition, return and endpoint state. Mark insufficient follow-up as unresolved. Missing frames cannot establish continuity.
+- Report selected pairs or distinct objects alongside total events. For diffusion normalize hops and returns by particle exposure and retain direction. For adsorption and coupled reactions use incident or contact opportunities. Conversion is undefined with zero opportunities.
+- Evaluate pathway discovery, sampling efficiency and physical kinetics separately. Report competing as well as desired channels.
